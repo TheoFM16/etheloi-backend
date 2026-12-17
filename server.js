@@ -56,7 +56,7 @@ app.post('/api/chat', async (req, res) => {
           parts: parts
         }]
       },
-      { timeout: 10000 }
+      { timeout: 60000 }
     );
 
     const respostaTexto = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
