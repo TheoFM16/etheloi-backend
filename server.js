@@ -68,7 +68,7 @@ app.post('/api/chat', async (req, res) => {
 
   } catch (error) {
     console.error("Erro no servidor:", error.response?.data || error.message);
-    return res.json({ reply: "⚠️ Ocorreu uma instabilidade ao falar com o Gemini. Manda a mensagem de novo!" });
+    return res.json({ reply: "⚠️ Ocorreu uma instabilidade ao falar com o Etheloi. Manda a mensagem de novo!" });
   }
 });
 
