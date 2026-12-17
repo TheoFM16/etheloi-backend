@@ -7,6 +7,7 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const MODELO = 'gemini-3.8-flash';
 
 app.post('/api/chat', async (req, res) => {
   try {
@@ -14,7 +15,7 @@ app.post('/api/chat', async (req, res) => {
     const lowerMsg = (message || '').toLowerCase();
 
     // 1. GERADOR DE IMAGENS (Sem Pollinations, rápido e direto)
-    const querImagem = (lowerMsg.includes('cria') || lowerMsg.includes('gere') || lowerMsg.includes('desenhe') || lowerMsg.includes('faça')) && 
+    const querImagem = (lowerMsg.includes('cria') || lowerMsg.includes('gere') || lowerMsg.includes('desenhe') || lowerMsg.includes('faça')) &&
                        (lowerMsg.includes('foto') || lowerMsg.includes('imagem') || lowerMsg.includes('desenho') || lowerMsg.includes('pato') || lowerMsg.includes('anime'));
 
     if (querImagem && !image) {
@@ -27,12 +28,12 @@ app.post('/api/chat', async (req, res) => {
       const encodedPrompt = encodeURIComponent(promptLimpo);
       const imageUrl = `https://pollinations.ai/p/${encodedPrompt}?width=1024&height=1024&nologo=true`;
 
-      return res.json({ 
-        reply: `Aqui está a tua imagem! 🎨\n\n![Imagem Gerada](${imageUrl})` 
+      return res.json({
+        reply: `Aqui está a tua imagem! 🎨\n\n![Imagem Gerada](${imageUrl})`
       });
     }
 
-    // 2. CHAT DE TEXTO (Usando o gemini-1.5-flash de forma direta e rápida)
+    // 2. CHAT DE TEXTO (usando o modelo definido em MODELO, de forma direta e rápida)
     let parts = [{ text: `Tu és o Etheloi, uma inteligência artificial avançada criada pelo Theo. Responde sempre em Português de forma direta, útil e amigável. Sê prestativo com programação, Roblox e jogos.\n\nUsuário: ${message}` }];
 
     if (image) {
@@ -48,7 +49,7 @@ app.post('/api/chat', async (req, res) => {
     }
 
     const geminiRes = await axios.post(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent?key=${GEMINI_API_KEY}`,
       {
         contents: [{
           role: "user",
