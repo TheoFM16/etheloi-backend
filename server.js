@@ -7,7 +7,41 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const MODELO = 'gemini-3.8-flash';
+
+// Modelos em ordem de preferência: se o primeiro estiver sobrecarregado, usa o próximo
+const MODELOS = ['gemini-3.8-flash', 'gemini-4-hydrogen'];
+const TEMPO_LIMITE = 40000; // 40 segundos por tentativa
+
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+async function chamarGemini(modelo, parts) {
+  const resp = await axios.post(
+    `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${GEMINI_API_KEY}`,
+    { contents: [{ role: 'user', parts }] },
+    { timeout: TEMPO_LIMITE }
+  );
+  return resp.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+}
+
+async function perguntarIA(parts) {
+  let ultimoErro = null;
+  for (const modelo of MODELOS) {
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+      try {
+        return await chamarGemini(modelo, parts);
+      } catch (err) {
+        ultimoErro = err;
+        const status = err.response?.status;
+        console.error(`Erro no modelo ${modelo} (tentativa ${tentativa}):`, err.response?.data || err.message);
+        // Erros de pedido (chave inválida, pedido malformado) não melhoram tentando de novo
+        if (status === 400 || status === 401 || status === 403) throw err;
+        // 503, 429, 500, 404 ou timeout: tenta de novo e depois troca de modelo
+        if (tentativa === 1) await esperar(3000);
+      }
+    }
+  }
+  throw ultimoErro;
+}
 
 app.post('/api/chat', async (req, res) => {
   try {
@@ -33,7 +67,7 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    // 2. CHAT DE TEXTO (usando o modelo definido em MODELO, de forma direta e rápida)
+    // 2. CHAT DE TEXTO
     let parts = [{ text: `Tu és o Etheloi, uma inteligência artificial avançada criada pelo Theo. Responde sempre em Português de forma direta, útil e amigável. Sê prestativo com programação, Roblox e jogos.\n\nUsuário: ${message}` }];
 
     if (image) {
@@ -48,18 +82,7 @@ app.post('/api/chat', async (req, res) => {
       }
     }
 
-    const geminiRes = await axios.post(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        contents: [{
-          role: "user",
-          parts: parts
-        }]
-      },
-      { timeout: 60000 }
-    );
-
-    const respostaTexto = geminiRes.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const respostaTexto = await perguntarIA(parts);
 
     if (respostaTexto) {
       return res.json({ reply: respostaTexto });
