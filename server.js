@@ -14,13 +14,18 @@ const TEMPO_LIMITE = 40000; // 40 segundos por tentativa
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 
-async function chamarGemini(modelo, parts) {
+async function chamarGemini(modelo, parts, raciocinioBaixo) {
+  const corpo = { contents: [{ role: 'user', parts }] };
+  // Raciocínio baixo = resposta bem mais rápida (o padrão dos modelos novos é alto e demora)
+  if (raciocinioBaixo) corpo.generationConfig = { thinkingConfig: { thinkingLevel: 'low' } };
   const resp = await axios.post(
     `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${GEMINI_API_KEY}`,
-    { contents: [{ role: 'user', parts }] },
+    corpo,
     { timeout: TEMPO_LIMITE }
   );
-  return resp.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  // Junta só as partes de texto da resposta
+  const textos = (resp.data?.candidates?.[0]?.content?.parts || []).map(p => p.text).filter(Boolean);
+  return textos.join('');
 }
 
 async function perguntarIA(parts) {
@@ -28,7 +33,13 @@ async function perguntarIA(parts) {
   for (const modelo of MODELOS) {
     for (let tentativa = 1; tentativa <= 2; tentativa++) {
       try {
-        return await chamarGemini(modelo, parts);
+        try {
+          return await chamarGemini(modelo, parts, true);
+        } catch (err) {
+          // Se o modelo não aceitar a opção de raciocínio (erro 400), tenta sem ela
+          if (err.response?.status === 400) return await chamarGemini(modelo, parts, false);
+          throw err;
+        }
       } catch (err) {
         ultimoErro = err;
         const status = err.response?.status;
